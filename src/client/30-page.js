@@ -1074,8 +1074,9 @@ function ReviewPage(props) {
     if (!(options && options.silent)) void loadFile(rel)
   }, [activePath, loadFile])
 
-  // SPEC §3.1/§10.2: opening the page selects the first changed file and jumps
-  // to its first diff (once per mount, only when turn data is available).
+  // Opening the page selects the first changed file and opens every changed
+  // file as a tab (once per mount, only when turn data is available), so the
+  // remaining changed files are one click away without using the tree.
   React.useEffect(() => {
     if (autoOpenedRef.current) return
     if (!latest || latest.available !== true || !latest.summary) return
@@ -1087,8 +1088,16 @@ function ReviewPage(props) {
     const candidates = mapped.filter((rel) => rel !== '' && !rel.startsWith('..') && !/^[a-zA-Z]:/.test(rel))
     if (candidates.length === 0) return
     const target = candidates.find((rel) => isCodeFile(rel)) || candidates[0]
-    openPath(target)
-  }, [latest, mode, cwdFromStore, openPath])
+    openPath(target, { silent: true })
+    setOpenTabs((tabs) => {
+      const next = tabs.slice()
+      for (const rel of candidates) {
+        if (!next.includes(rel)) next.push(rel)
+      }
+      return next
+    })
+    void loadFile(target)
+  }, [latest, mode, cwdFromStore, openPath, loadFile])
 
   /** Close one tab, selecting a neighbour. */
   const closeTab = React.useCallback((path) => {
