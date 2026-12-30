@@ -61,13 +61,13 @@ const runner = new GitRunner(subprocess, 'git', { timeoutMs: 15000, outputMaxByt
 const provider = async () => runner
 const ctx = {
   workspaceFiles: {
-    async stat(scope, path) {
-      const absolutePath = resolve(scope.workspaceRoot, path)
+    async stat(sessionId, location) {
+      const absolutePath = location.path
       const found = await stat(absolutePath)
       return { absolutePath, bytes: found.size }
     },
-    async readBytes(scope, path) {
-      return { data: await readFile(resolve(scope.workspaceRoot, path)), eof: true }
+    async readBytes(sessionId, location) {
+      return { data: await readFile(location.path), eof: true }
     },
   },
 }

@@ -108,6 +108,14 @@ function normalized(path) {
   return String(path).replace(/\\/g, '/').replace(/^\.\//, '')
 }
 
+/** Convert an absolute workspace location into a fixture-relative path. */
+function relativeFixturePath(path) {
+  const normalizedPath = normalized(path)
+  const normalizedRoot = normalized(cwd)
+  if (normalizedPath === normalizedRoot) return ''
+  return normalizedPath.startsWith(normalizedRoot + '/') ? normalizedPath.slice(normalizedRoot.length + 1) : normalizedPath
+}
+
 /** Absolute fixture path. */
 function absolute(key) {
   return (cwd + '/' + key).replace(/\//g, process.platform === 'win32' ? '\\' : '/')
@@ -324,8 +332,8 @@ const ctx = {
     },
   },
   workspaceFiles: {
-    async stat(scope, path) {
-      const key = normalized(path)
+    async stat(sessionId, location) {
+      const key = relativeFixturePath(location.path)
       if (key === 'deleted.ts') throw Object.assign(new Error('missing'), { code: 'ENOENT' })
       if (key === 'permission.ts') throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
       if (key === 'broken.ts') throw Object.assign(new Error('I/O failure'), { code: 'EIO' })
@@ -333,18 +341,18 @@ const ctx = {
       if (!entry) throw Object.assign(new Error('not-found'), { code: 'ENOENT' })
       return { absolutePath: absolute(key), version: 'v1', bytes: entry.data.length }
     },
-    async readBytes(scope, path) {
-      const key = normalized(path)
+    async readBytes(sessionId, location) {
+      const key = relativeFixturePath(location.path)
       const entry = files.get(key)
       if (!entry) throw new Error('not-found')
       return { data: entry.data, version: 'v1', offset: 0, eof: true }
     },
-    async list(scope, path) {
-      const key = normalized(path)
-      const rootKey = normalized(cwd)
+    async list(sessionId, location) {
+      const key = relativeFixturePath(location.path)
+      const rootKey = ''
       if (key === '' || key === rootKey) {
         return {
-          path: String(path),
+          path: String(location.path),
           entries: [
             { name: 'src', type: 'directory' },
             { name: 'plain.txt', type: 'file', size: 12 },
@@ -356,7 +364,7 @@ const ctx = {
         }
       }
       if (key === 'src') {
-        return { path: String(path), entries: [{ name: 'a.ts', type: 'file', size: 10 }], truncated: false }
+        return { path: String(location.path), entries: [{ name: 'a.ts', type: 'file', size: 10 }], truncated: false }
       }
       throw new Error('not-found')
     },
@@ -811,7 +819,5 @@ process.stdout.write('\n=== failures (' + failures.length + ') ===\n')
 for (const failure of failures) process.stdout.write('x ' + failure + '\n')
 if (failures.length > 0) process.exitCode = 1
 else process.stdout.write('OK\n')
-
-
 
 
